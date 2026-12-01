@@ -1,6 +1,5 @@
 name: ForgeFlow request
 description: A feature, bug or change for ForgeFlow to pick up. Grey text in each box is an example; replace it with your own.
-title: ""
 labels: ["forgeflow"]
 body:
   - type: markdown
