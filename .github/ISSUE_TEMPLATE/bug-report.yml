@@ -13,7 +13,7 @@ body:
     id: type
     attributes:
       label: Type
-      description: Bug: behaviour that is broken today. Use Feature request for something new, Change request to adjust what works.
+      description: Behaviour that is broken today. Use Feature request for something new, Change request to adjust what works.
       options:
         - Bug
       default: 0
