@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { deleteUser, listUsers, ListResult, setUserStatus, Status, User } from '../api/users';
+import { deleteUser, exportUsersCsv, listUsers, ListResult, setUserStatus, Status, User } from '../api/users';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useNotify } from '../components/Notifications';
 
@@ -31,6 +31,20 @@ export default function UserList() {
       await setUserStatus(u.id, next);
       notify('success', `User ${next === 'ACTIVE' ? 'activated' : 'deactivated'}.`);
       load();
+    } catch (e: any) {
+      notify('error', e.message);
+    }
+  }
+
+  async function exportCsv() {
+    try {
+      const blob = await exportUsersCsv({ search, status });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'users.csv';
+      a.click();
+      URL.revokeObjectURL(url);
     } catch (e: any) {
       notify('error', e.message);
     }
@@ -71,6 +85,7 @@ export default function UserList() {
           <option value="ACTIVE">ACTIVE</option>
           <option value="INACTIVE">INACTIVE</option>
         </select>
+        <button onClick={exportCsv}>Export CSV</button>
       </div>
       <div className="table-wrap">
         <table>

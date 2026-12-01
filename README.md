@@ -36,6 +36,7 @@ cd frontend && npm install && npm run dev
 |---|---|---|
 | POST | `/api/v1/users` | Create a user |
 | GET | `/api/v1/users?search=&status=&page=&pageSize=` | List with search, status filter, pagination |
+| GET | `/api/v1/users/export?search=&status=` | Download matching users as `users.csv` (no paging) |
 | GET | `/api/v1/users/stats` | Dashboard counts (total, active, inactive) |
 | GET | `/api/v1/users/{id}` | User details |
 | PUT | `/api/v1/users/{id}` | Update a user |

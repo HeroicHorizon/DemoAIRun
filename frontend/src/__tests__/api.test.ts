@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { listUsers, createUser } from '../api/users';
+import { listUsers, createUser, exportUsersCsv } from '../api/users';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,4 +26,23 @@ it('sends search, status and page as query params', async () => {
   vi.stubGlobal('fetch', f);
   await listUsers({ search: 'a b', status: 'ACTIVE', page: 2 });
   expect(f.mock.calls[0][0]).toContain('search=a+b&status=ACTIVE&page=2');
+});
+
+it('exportUsersCsv requests the export endpoint with filters and returns a Blob', async () => {
+  const blob = new Blob(['id\n']);
+  const f = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: () => Promise.resolve(blob) } as unknown as Response);
+  vi.stubGlobal('fetch', f);
+  const out = await exportUsersCsv({ search: 'a b', status: 'ACTIVE' });
+  expect(f.mock.calls[0][0]).toContain('/api/v1/users/export?search=a+b&status=ACTIVE');
+  expect(out).toBe(blob);
+});
+
+it('exportUsersCsv throws ApiError on a JSON error response', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockReturnValue(json(400, { success: false, error: { message: 'bad status' } })));
+  await expect(exportUsersCsv({ status: 'ACTIVE' })).rejects.toMatchObject({ message: 'bad status', status: 400 });
+});
+
+it('exportUsersCsv maps network failure to the unreachable message', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('failed')));
+  await expect(exportUsersCsv()).rejects.toThrow('Unable to reach the server. Please try again later.');
 });

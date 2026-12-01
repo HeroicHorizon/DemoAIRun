@@ -117,3 +117,25 @@ func (f *MemoryUserRepository) Stats(ctx context.Context) (model.Stats, error) {
 	}
 	return s, nil
 }
+
+func (f *MemoryUserRepository) Export(ctx context.Context, q model.ListQuery, fn func(model.User) error) error {
+	f.LastCtx, f.LastQ = ctx, q
+	var all []model.User
+	for _, u := range f.Users {
+		if q.Status != "" && u.Status != q.Status {
+			continue
+		}
+		s := strings.ToLower(q.Search)
+		if s != "" && !strings.Contains(strings.ToLower(u.FirstName+"|"+u.LastName+"|"+u.Email), s) {
+			continue
+		}
+		all = append(all, *u)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].Email < all[j].Email })
+	for _, u := range all {
+		if err := fn(u); err != nil {
+			return err
+		}
+	}
+	return nil
+}

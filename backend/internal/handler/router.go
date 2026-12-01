@@ -11,6 +11,7 @@ func NewRouter(h *UserHandler, corsOrigin string) http.Handler {
 	mux.HandleFunc("POST /api/v1/users", h.Create)
 	mux.HandleFunc("GET /api/v1/users", h.List)
 	mux.HandleFunc("GET /api/v1/users/stats", h.Stats)
+	mux.HandleFunc("GET /api/v1/users/export", h.Export)
 	mux.HandleFunc("GET /api/v1/users/{id}", h.Get)
 	mux.HandleFunc("PUT /api/v1/users/{id}", h.Update)
 	mux.HandleFunc("PATCH /api/v1/users/{id}/status", h.SetStatus)

@@ -154,3 +154,17 @@ func TestContextPropagated(t *testing.T) {
 		t.Fatal("context not propagated to repository")
 	}
 }
+
+func TestExportValidatesStatusAndTrimsSearch(t *testing.T) {
+	f := repository.NewMemoryUserRepository()
+	s := NewUserService(f, 10)
+	if err := s.Export(context.Background(), model.ListQuery{Search: "  bob  ", Status: "ACTIVE", Page: 3, PageSize: 5}, func(model.User) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if f.LastQ.Search != "bob" || f.LastQ.Page != 0 || f.LastQ.PageSize != 0 {
+		t.Fatalf("%+v", f.LastQ)
+	}
+	if err := s.Export(context.Background(), model.ListQuery{Status: "X"}, nil); !errors.Is(err, apperror.ErrValidation) {
+		t.Fatal(err)
+	}
+}

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -205,5 +206,108 @@ func TestCancelledContextPropagates(t *testing.T) {
 func TestHealthz(t *testing.T) {
 	if rec, _ := do(t, newServer(repository.NewMemoryUserRepository()), "GET", "/healthz", ""); rec.Code != 200 {
 		t.Fatal(rec.Code)
+	}
+}
+
+func exportRecords(t *testing.T, srv http.Handler, path string) (*httptest.ResponseRecorder, [][]string) {
+	t.Helper()
+	rec, _ := do(t, srv, "GET", path, "")
+	recs, err := csv.NewReader(strings.NewReader(rec.Body.String())).ReadAll()
+	if err != nil {
+		t.Fatalf("parse csv: %v\n%s", err, rec.Body)
+	}
+	return rec, recs
+}
+
+func TestExportCSV_HeaderAndRows(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	for _, e := range []string{"a@b.com", "b@b.com", "c@b.com"} {
+		create(t, srv, e)
+	}
+	rec, recs := exportRecords(t, srv, "/api/v1/users/export")
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/csv") ||
+		!strings.Contains(rec.Header().Get("Content-Disposition"), "users.csv") {
+		t.Fatalf("%d %v", rec.Code, rec.Header())
+	}
+	if len(recs) != 4 {
+		t.Fatalf("records: %d", len(recs))
+	}
+	want := "id,firstName,lastName,email,phone,department,designation,status,createdAt,updatedAt"
+	if strings.Join(recs[0], ",") != want {
+		t.Fatalf("header: %v", recs[0])
+	}
+}
+
+func TestExportCSV_StatusFilter(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	create(t, srv, "a@b.com")
+	create(t, srv, "b@b.com")
+	id := create(t, srv, "c@b.com")
+	do(t, srv, "PATCH", "/api/v1/users/"+id+"/status", `{"status":"INACTIVE"}`)
+	_, recs := exportRecords(t, srv, "/api/v1/users/export?status=ACTIVE")
+	if len(recs) != 3 {
+		t.Fatalf("records: %d", len(recs))
+	}
+	for _, r := range recs[1:] {
+		if r[7] != "ACTIVE" {
+			t.Fatalf("row %v", r)
+		}
+	}
+}
+
+func TestExportCSV_SearchFilter(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	create(t, srv, "alice@b.com")
+	create(t, srv, "bob@b.com")
+	_, recs := exportRecords(t, srv, "/api/v1/users/export?search=alice")
+	if len(recs) != 2 || recs[1][3] != "alice@b.com" {
+		t.Fatalf("%v", recs)
+	}
+}
+
+func TestExportCSV_NoMatchesHeaderOnly(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	rec, recs := exportRecords(t, srv, "/api/v1/users/export")
+	if rec.Code != 200 || len(recs) != 1 {
+		t.Fatalf("%d %v", rec.Code, recs)
+	}
+}
+
+func TestExportCSV_CommaInFirstName(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	_, _ = do(t, srv, "POST", "/api/v1/users", strings.Replace(userJSON("a@b.com"), "John", "Doe, John", 1))
+	rec, recs := exportRecords(t, srv, "/api/v1/users/export")
+	if !strings.Contains(rec.Body.String(), `"Doe, John"`) {
+		t.Fatalf("not quoted: %s", rec.Body)
+	}
+	if len(recs) != 2 || recs[1][1] != "Doe, John" {
+		t.Fatalf("%v", recs)
+	}
+}
+
+func TestExportCSV_InvalidStatus(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	rec, out := do(t, srv, "GET", "/api/v1/users/export?status=BAD", "")
+	if rec.Code != 400 || out["success"] != false || strings.HasPrefix(rec.Header().Get("Content-Type"), "text/csv") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestExportCSV_IgnoresPagination(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository()) // default page size 2
+	for _, e := range []string{"a@b.com", "b@b.com", "c@b.com"} {
+		create(t, srv, e)
+	}
+	_, recs := exportRecords(t, srv, "/api/v1/users/export?page=2&pageSize=1")
+	if len(recs) != 4 {
+		t.Fatalf("records: %d", len(recs))
+	}
+}
+
+func TestExportCSV_RouteNotCapturedByID(t *testing.T) {
+	srv := newServer(repository.NewMemoryUserRepository())
+	rec, _ := do(t, srv, "GET", "/api/v1/users/export", "")
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "INVALID_ID") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
