@@ -188,3 +188,23 @@ func (r *MongoUserRepository) Stats(ctx context.Context) (model.Stats, error) {
 func ClientOptions(uri string) *options.ClientOptions {
 	return options.Client().ApplyURI(uri).SetServerSelectionTimeout(5 * time.Second)
 }
+
+// Export streams all matching users, newest first, without paging.
+func (r *MongoUserRepository) Export(ctx context.Context, q model.ListQuery, fn func(model.User) error) error {
+	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}})
+	cur, err := r.coll.Find(ctx, buildFilter(q), opts)
+	if err != nil {
+		return mapErr(err)
+	}
+	defer cur.Close(ctx)
+	for cur.Next(ctx) {
+		var u model.User
+		if err := cur.Decode(&u); err != nil {
+			return mapErr(err)
+		}
+		if err := fn(u); err != nil {
+			return err
+		}
+	}
+	return mapErr(cur.Err())
+}

@@ -1,4 +1,4 @@
-import { request } from './client';
+import { ApiError, baseUrl, request, UNREACHABLE_MESSAGE } from './client';
 
 export type Status = 'ACTIVE' | 'INACTIVE';
 
@@ -56,3 +56,25 @@ export const setUserStatus = (id: string, status: Status) =>
   request<User>(`/api/v1/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
 export const deleteUser = (id: string) =>
   request<{ deleted: boolean }>(`/api/v1/users/${id}`, { method: 'DELETE' });
+
+export async function exportUsersCsv(p: { search?: string; status?: Status | '' } = {}): Promise<Blob> {
+  const qs = new URLSearchParams();
+  if (p.search) qs.set('search', p.search);
+  if (p.status) qs.set('status', p.status);
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/v1/users/export?${qs}`);
+  } catch {
+    throw new ApiError(UNREACHABLE_MESSAGE, 0);
+  }
+  if (!res.ok) {
+    let body: any = null;
+    try {
+      body = await res.json();
+    } catch {
+      /* non-JSON body */
+    }
+    throw new ApiError(body?.error?.message ?? 'Something went wrong.', res.status, body?.error?.fields ?? {});
+  }
+  return res.blob();
+}

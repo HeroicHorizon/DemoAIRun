@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import UserList from '../pages/UserList';
@@ -77,4 +77,31 @@ it('shows the unreachable notification when the API fails', async () => {
   vi.mocked(api.listUsers).mockRejectedValue(new Error('Unable to reach the server. Please try again later.'));
   renderAt(<UserList />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to reach the server. Please try again later.');
+});
+
+describe('Export CSV', () => {
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it('calls exportUsersCsv with the current filters', async () => {
+    vi.mocked(api.exportUsersCsv).mockResolvedValue(new Blob(['x']));
+    renderAt(<UserList />);
+    await screen.findAllByTestId('user-row');
+    const u = userEvent.setup();
+    await u.selectOptions(screen.getByLabelText('Status filter'), 'ACTIVE');
+    await u.type(screen.getByLabelText('Search'), 'jo');
+    await u.click(screen.getByText('Export CSV'));
+    await waitFor(() => expect(api.exportUsersCsv).toHaveBeenCalledWith({ search: 'jo', status: 'ACTIVE' }));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x'));
+  });
+
+  it('shows an error notification when export fails', async () => {
+    vi.mocked(api.exportUsersCsv).mockRejectedValue(new Error('export boom'));
+    renderAt(<UserList />);
+    await screen.findAllByTestId('user-row');
+    await userEvent.click(screen.getByText('Export CSV'));
+    expect(await screen.findByText('export boom')).toBeInTheDocument();
+  });
 });

@@ -113,13 +113,32 @@ func (s *UserService) Delete(ctx context.Context, id string) error {
 	return s.repo.Delete(ctx, id)
 }
 
-func (s *UserService) List(ctx context.Context, q model.ListQuery) (*model.ListResult, error) {
+// normalizeFilter validates the status filter and trims and caps the search text.
+func normalizeFilter(q model.ListQuery) (model.ListQuery, error) {
 	if q.Status != "" && q.Status != model.StatusActive && q.Status != model.StatusInactive {
-		return nil, &apperror.ValidationError{Fields: map[string]string{"status": "status must be ACTIVE or INACTIVE"}}
+		return q, &apperror.ValidationError{Fields: map[string]string{"status": "status must be ACTIVE or INACTIVE"}}
 	}
 	q.Search = strings.TrimSpace(q.Search)
 	if utf8.RuneCountInString(q.Search) > 100 {
 		q.Search = string([]rune(q.Search)[:100])
+	}
+	return q, nil
+}
+
+// Export streams every user matching the search and status filters; paging is ignored.
+func (s *UserService) Export(ctx context.Context, q model.ListQuery, fn func(model.User) error) error {
+	q, err := normalizeFilter(q)
+	if err != nil {
+		return err
+	}
+	q.Page, q.PageSize = 0, 0
+	return s.repo.Export(ctx, q, fn)
+}
+
+func (s *UserService) List(ctx context.Context, q model.ListQuery) (*model.ListResult, error) {
+	q, err := normalizeFilter(q)
+	if err != nil {
+		return nil, err
 	}
 	if q.Page < 1 {
 		q.Page = 1

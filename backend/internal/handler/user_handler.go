@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"forgeflow/usermgmt/internal/apperror"
 	"forgeflow/usermgmt/internal/model"
@@ -119,4 +122,44 @@ func (h *UserHandler) Stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeData(w, http.StatusOK, s)
+}
+
+var exportHeader = []string{"id", "firstName", "lastName", "email", "phone", "department", "designation", "status", "createdAt", "updatedAt"}
+
+// Export streams the users matching search and status as users.csv.
+func (h *UserHandler) Export(w http.ResponseWriter, r *http.Request) {
+	qs := r.URL.Query()
+	q := model.ListQuery{Search: qs.Get("search"), Status: qs.Get("status")}
+	var cw *csv.Writer
+	start := func() error {
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="users.csv"`)
+		cw = csv.NewWriter(w)
+		return cw.Write(exportHeader)
+	}
+	err := h.svc.Export(r.Context(), q, func(u model.User) error {
+		if cw == nil {
+			if err := start(); err != nil {
+				return err
+			}
+		}
+		return cw.Write([]string{
+			u.ID.Hex(), u.FirstName, u.LastName, u.Email, u.Phone, u.Department, u.Designation, u.Status,
+			u.CreatedAt.Format(time.RFC3339), u.UpdatedAt.Format(time.RFC3339),
+		})
+	})
+	if cw == nil {
+		// nothing written yet: report errors as JSON, otherwise send a header-only file
+		if err != nil {
+			writeError(w, r, err)
+			return
+		}
+		_ = start()
+	} else if err != nil {
+		slog.Error("export failed mid-stream", "error", err)
+	}
+	cw.Flush()
+	if err := cw.Error(); err != nil {
+		slog.Error("export write failed", "error", err)
+	}
 }
