@@ -13,7 +13,7 @@ body:
     id: type
     attributes:
       label: Type
-      description: Change: adjust behaviour that exists and works. Use Feature request for something new, Bug report for something broken.
+      description: Adjust behaviour that exists and works. Use Feature request for something new, Bug report for something broken.
       options:
         - Change
       default: 0
