@@ -1,0 +1,102 @@
+name: Change request
+description: A change to behaviour that already exists, for ForgeFlow to make. Grey text in each box is an example; replace it with your own.
+title: "[Change]: "
+labels: ["forgeflow"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ForgeFlow checks this issue against the **Definition of Ready** before any work starts.
+        Every box shows a worked example (a basic calculator) in grey. It is only a hint and is **not** submitted.
+        Write "none" where a box does not apply. Vague words such as *fast*, *easy* or *user-friendly* need a number or a test.
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      description: Change: adjust behaviour that exists and works. Use Feature request for something new, Bug report for something broken.
+      options:
+        - Change
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: One or two sentences a teammate could read in ten seconds.
+      placeholder: Show calculator results with 4 decimal places instead of 2.
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: The business outcome. Why does this matter, and for whom?
+      placeholder: Finance staff can check currency conversions without rounding differences.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What about the current behaviour needs to change, and who is affected?
+      placeholder: Results are rounded to 2 decimal places, so finance staff see 0.00 for small exchange-rate differences and redo the sums by hand.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What changes. Name the operations, screens, APIs or files.
+      placeholder: |
+        - Round results to 4 decimal places on the Calculator page
+        - The rounding in the Go package `calc` and its unit tests
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of Scope
+      description: What is explicitly excluded, or "none".
+      placeholder: |
+        - A setting to choose the number of decimal places
+        - Changing how inputs are parsed
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What a user sees after the change.
+      placeholder: Every result is shown rounded to 4 decimal places, for example 1 divided by 3 shows 0.3333.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: One testable bullet per line, starting with "- ". "Given … when … then …" works well.
+      placeholder: |
+        - Given 1 and 3, when I choose Divide, then the result is 0.3333
+        - Given 2.5 and 4, when I choose Multiply, then the result is 10.0000
+        - Given 10 and 0, when I choose Divide, then "Cannot divide by zero" is still shown
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Other issues, teams, services or releases this needs, or "none".
+      placeholder: none
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Technical Constraints
+      description: Languages, libraries, performance limits or architecture rules, or "none".
+      placeholder: Go standard library only; calculation must not call any external service; result in under 100 ms.
+  - type: textarea
+    id: security
+    attributes:
+      label: Security / Compliance
+      description: Data handled, permissions, audit or regulatory needs. Write "none" if there are none.
+      placeholder: none (no personal data is stored or sent)
+    validations:
+      required: true
